@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>REVORA — Revenue Agreements</title>
+    <style>
+      :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; }
+      body { margin: 0; background: #08111f; color: #eef6ff; }
+      main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+      h1 { margin-bottom: 4px; }
+      .muted { color: #9fb3c8; }
+      .card { background: #101d2e; border: 1px solid #213952; border-radius: 12px; padding: 18px; margin-top: 16px; }
+      label { display: block; margin: 10px 0 4px; }
+      input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #31506d; border-radius: 8px; background: #091521; color: #fff; }
+      button { margin-top: 12px; padding: 10px 14px; border: 0; border-radius: 8px; background: #24c8a1; color: #04110d; font-weight: 700; cursor: pointer; }
+      button.secondary { background: #29445f; color: #fff; }
+      .row { display: grid; grid-template-columns: 1fr 1fr 150px 44px; gap: 8px; align-items: end; }
+      .error { color: #ff9c9c; }
+      .success { color: #73e6c3; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { text-align: left; border-bottom: 1px solid #213952; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>REVORA</h1>
+      <p class="muted">Revenue distribution infrastructure on Cardano</p>
+
+      <section class="card">
+        <button id="connectWallet">Connect CIP-30 wallet</button>
+        <div id="walletStatus" class="muted">No wallet connected</div>
+      </section>
+
+      <section class="card">
+        <h2>Agreement</h2>
+        <label for="creatorPayment">Creator payment key hash</label>
+        <input id="creatorPayment" placeholder="28-byte hex key hash" />
+        <label for="creatorStake">Creator stake key hash</label>
+        <input id="creatorStake" placeholder="28-byte hex key hash" />
+        <label for="claimWindow">Claim window (days)</label>
+        <input id="claimWindow" type="number" min="30" value="30" />
+
+        <h3>Participants</h3>
+        <div id="participants"></div>
+        <button id="addParticipant" type="button" class="secondary">Add participant</button>
+        <button id="validateAgreement" type="button">Validate agreement</button>
+        <div id="validation"></div>
+      </section>
+
+      <section class="card">
+        <h2>Lifecycle</h2>
+        <p class="muted">Creation and state transitions require the Mesh transaction builder and a confirmed Cardano network.</p>
+        <table>
+          <thead><tr><th>Action</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Create / Fund</td><td>Off-chain builder enabled by blueprint</td></tr>
+            <tr><td>Distribute / Claim</td><td>Validator implementation pending integration</td></tr>
+            <tr><td>Cancel</td><td>Available after creator authorization is wired</td></tr>
+            <tr><td>Sweep</td><td>Permissionless; burns NFT</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

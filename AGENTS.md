@@ -103,3 +103,98 @@ Then run `/cardano-context` to persist Cardano directives into this project. (Ot
 - **`blueprint/plutus.json` is a build artifact**, not source. It won't exist until an on-chain build has run; regenerate it with `just build` rather than editing it by hand.
 - **Keep the interface contract intact.** If you add or swap a component, make it read/write the same `blueprint/` and `.env` keys — that's what keeps the stack composable without per-pair glue.
 - **Don't add a top-level `dev` target** or make one component import another's source. Cross-component coupling belongs in the contract, not the code.
+
+# REVORA project-specific rules
+
+The original cardano-init Golden rules above remain mandatory. These additional rules define the REVORA product and its implementation.
+
+## Product scope
+
+REVORA is revenue distribution infrastructure on Cardano.
+
+Its MVP allows a business or project organizer to create a revenue-sharing agreement, define participant allocations, fund the agreement, distribute funds according to enforced rules and verify transactions on-chain.
+
+Do not turn REVORA into an investment marketplace, token trading platform or generic DeFi application.
+
+Read `spec/revora.md` before changing protocol logic.
+
+## Architecture approval before implementation
+
+The first technical task is an architecture review, not immediate validator implementation.
+
+Before writing production validator code:
+
+1. Compare shared agreement UTxOs, independent participant entitlement UTxOs and batched distribution.
+2. Analyze double claims, concurrent transactions, UTxO contention and over-distribution.
+3. Define agreement state, funding, distribution and claim transitions.
+4. Define rounding, residual funds and cancellation rules.
+5. Document the proposed architecture and its trade-offs.
+6. Obtain user approval before implementing the chosen protocol model.
+
+Do not silently make unresolved protocol decisions.
+
+## Allocation and accounting
+
+- Represent allocations using integer basis points.
+- 10,000 basis points represents 100%.
+- Participant allocations must total exactly 10,000 basis points.
+- Never use floating-point arithmetic for monetary calculations.
+- Use integer lovelace for ADA.
+- Define deterministic rounding and remainder handling.
+- Prevent payments from exceeding the distributable balance.
+- Account for minimum ADA and transaction fees.
+- Do not allow active agreement terms to change without an explicitly authorized amendment process.
+
+## Validator security
+
+The on-chain validator must enforce all security-critical rules independently of the frontend or transaction builder.
+
+Explicitly test:
+
+- Agreement authorization.
+- Valid state transitions.
+- Allocation integrity.
+- Funding and asset accounting.
+- Participant payment authorization.
+- Duplicate-claim prevention.
+- Concurrent claim behavior.
+- Over-distribution prevention.
+- Rounding and residual funds.
+- Cancellation and unclaimed-fund handling.
+- Invalid inputs, outputs and datums.
+
+Do not claim a security property unless its enforcement and tests can be demonstrated.
+
+## Wallet and transaction safety
+
+- Never request or store wallet seed phrases.
+- Never log or expose signing material.
+- Use throwaway wallets and test funds during development.
+- Verify the selected Cardano network.
+- Require explicit wallet authorization for user-controlled transactions.
+- Distinguish transaction construction, submission, confirmation and indexing.
+- Never report a payment as completed before confirmation.
+
+## Documentation and agent workflow
+
+The following documents supplement this file:
+
+- `spec/revora.md` — REVORA protocol requirements and unresolved decisions.
+- `OPENCODE.md` — OpenCode-specific working instructions.
+- `docs/DEVELOPMENT_ROADMAP.md` — implementation phases and acceptance criteria.
+
+Before specialized Cardano work, consult the relevant skill under `.agents/skills/`, including its bundled references where applicable.
+
+Keep the specification synchronized with protocol implementation. If code and specification disagree, stop and identify the discrepancy rather than silently choosing one.
+
+## Windows environment and Git
+
+The development environment is Windows PowerShell 5.1.
+
+Prefer small, verifiable commands when providing instructions to the user.
+
+Do not reset or unregister WSL distributions, delete Docker data, or move development storage without explicit approval.
+
+Inspect Git status before changes. Never discard user work, force-push or commit without permission.
+
+Do not commit local skills junctions, secrets or build artifacts.

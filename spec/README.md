@@ -1,25 +1,22 @@
-# Protocol specification
+﻿# REVORA protocol specifications
 
-This folder holds the **specification** of revora: what the protocol
-does and why it is safe, written as plain text (Markdown) for people to read.
-Nothing in it is executed or built.
+This directory contains the human-readable specifications for REVORA.
 
-Use it to design a change before writing validators, and to review changes
-against: if the code and the spec disagree, one of them is wrong.
+The specifications describe intended protocol behavior, security requirements, actors, assets, validators, transactions and invariants.
+
+The specification is the reference against which implementation decisions and code changes must be reviewed.
 
 ## Conventions
 
-- One document per protocol or feature (e.g. `giftcard.md`). Add new ones next
-  to it and list them below.
-- Each document describes **actors**, **assets**, **validators** (parameters,
-  datum, redeemer, and the rules they enforce), **transactions** (inputs,
-  outputs, mint), and the **invariants** the protocol must keep.
-- Keep the spec in step with the code: a pull request that changes a validator
-  updates its spec in the same change.
-- Formal, machine-checked specifications belong to the formal-methods
-  component, not here. This folder is the human-readable source of intent.
+- Read the relevant specification before changing validators or transaction logic.
+- Update the specification in the same change as any approved protocol change.
+- Document unresolved design decisions explicitly.
+- Never silently resolve a disagreement between the specification and implementation.
+- Keep monetary calculations in integer units.
+- Document security invariants and their corresponding tests.
 
 ## Documents
 
-- [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+- [revora.md](revora.md) — primary REVORA protocol specification. Describes the MVP, approved allocation and claim-window rules, security requirements, UTxO architecture and resolved sweep choices.
+- [../docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) — REVORA architecture; records the approved Option A outcome, full-outstanding payment rule, MVP policy defaults, core UTxO architecture and resolved sweep choices.
+- [giftcard.md](giftcard.md) — original cardano-init gift-card worked example. Retained as a scaffold reference only; it is not REVORA business logic.
