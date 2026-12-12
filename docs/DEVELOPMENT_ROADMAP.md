@@ -109,18 +109,18 @@ Connect the on-chain protocol to practical Cardano transactions.
 
 ### Tasks
 
-- [ ] Adapt the existing contract integration.
-- [ ] Implement agreement identification.
-- [ ] Implement datum encoding and decoding.
-- [ ] Implement agreement creation transaction.
-- [ ] Implement funding transaction.
-- [ ] Implement distribution or claim transaction.
-- [ ] Implement agreement state queries.
+- [x] Adapt the existing contract integration.
+- [x] Implement agreement identification.
+- [x] Implement datum encoding and decoding.
+- [x] Implement agreement creation transaction.
+- [x] Implement funding transaction.
+- [x] Implement distribution or claim transaction.
+- [x] Implement agreement state queries.
 - [ ] Implement transaction balancing.
 - [ ] Handle minimum ADA and fees.
-- [ ] Handle submission errors and transaction conflicts.
-- [ ] Wait for confirmation before reporting success.
-- [ ] Add unit tests.
+- [x] Handle submission errors and transaction conflicts.
+- [x] Wait for confirmation before reporting success.
+- [x] Add unit tests.
 
 ### Acceptance criteria
 
@@ -167,14 +167,14 @@ Verify that the complete protocol works with real Cardano transaction behavior.
 
 ### Tasks
 
-- [ ] Establish a supported local Cardano devnet.
-- [ ] Configure the required provider and indexer.
-- [ ] Create throwaway test wallets.
-- [ ] Fund test wallets.
-- [ ] Create an agreement.
-- [ ] Fund the agreement.
-- [ ] Execute distributions or claims.
-- [ ] Verify resulting UTxOs.
+- [x] Establish a supported local Cardano devnet.
+- [x] Configure the required provider and indexer.
+- [x] Create throwaway test wallets.
+- [x] Fund test wallets.
+- [x] Create an agreement.
+- [x] Fund the agreement.
+- [x] Execute distributions or claims.
+- [x] Verify resulting UTxOs.
 - [ ] Test duplicate claims.
 - [ ] Test competing transactions.
 - [ ] Test insufficient funds.

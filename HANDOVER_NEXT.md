@@ -1,6 +1,6 @@
 # REVORA handover — 2026-12-12
 
-This document records the exact state when credits ran low. It is not a claim that the MVP is finished. On-chain logic is in substantially better shape; off-chain lifecycle flows and the frontend are not complete.
+This document records the current state. It is not a claim that the MVP is finished. On-chain logic and off-chain lifecycle plus submission helpers exist, with core devnet flows verified; the frontend, sweep and negative-flow verification are not complete.
 
 ## Verified status
 
@@ -12,11 +12,14 @@ Run from the repository root unless noted.
 | On-chain build | `aiken build` in `on-chain/` | 0 errors, writes `on-chain/plutus.json` |
 | Blueprint sync | copied to `blueprint/plutus.json` | present, bundled by off-chain |
 | Off-chain typecheck | `npm --prefix off-chain run typecheck` | passed |
-| Off-chain tests | `npm --prefix off-chain test` | 16 passed, 1 skipped |
+| Off-chain unit tests | `npx vitest run src/revora.test.ts` in `off-chain/` | 23 passed |
+| REVORA devnet test | `npx vitest run src/revora.integration.test.ts` in `off-chain/` | 1 passed against live Yaci at `localhost:8080` |
 
-The skipped test is `src/contract.integration.test.ts`; it needs a live provider/devnet.
+The REVORA devnet test now covers create, fund, partial distribute, single-participant claim and cancel. It is not skipped while `INDEXER_URL` points at a live devnet.
 
-Do not treat `just test` as passing: it also runs `test-integration`, which needs Yaci DevKit. Yaci native CLI is unsupported on Windows here and the WSL distros are broken. Devnet integration has not been verified.
+Do not run `npm test` expecting a quick pass. With `INDEXER_URL` set it also runs the legacy gift-card/Settings integration test (`src/contract.integration.test.ts`), which waits out a 180 s proposal TTL for both pause and unpause and takes roughly 6–7 minutes. It was not run to completion under the short shell timeouts used here. `just test` has the same devnet dependency. Yaci native CLI is unsupported on Windows here and the WSL distros are broken.
+
+Live devnet verification is now partial: sweep, duplicate-claim rejection, competing transactions, insufficient funds and rounding remain unverified end to end.
 
 ## What changed in this session
 
@@ -69,6 +72,7 @@ Do not treat `just test` as passing: it also runs `test-integration`, which need
 - `paid` changes are ignored by `same_participant_terms`.
 - `Fund` rejects a changed `paid`.
 - Off-chain redeemer-encoding tests cover Distribute, Claim, Cancel and Sweep.
+- Added a live Yaci devnet test for create, fund, partial distribute, single-participant claim and cancel, including decoded state and lovelace assertions after each transition.
 
 ## Exact current ABI
 
@@ -122,47 +126,22 @@ Redeemer encoding:
 
 ## What is not done
 
-### Off-chain lifecycle methods
+### Off-chain lifecycle and submission
 
-`RevoraContract` currently implements only `createAgreement`. Still needed:
+`RevoraContract` now implements create, find, fund, distribute, claim, cancel and sweep, plus `submitAgreementTx` for sign/submit/wait-for-inclusion with normalized `RevoraSubmitError` codes. Still needed:
 
-1. **Find the state UTxO.** Query `agreementAddress` for the agreement unit and decode the inline datum.
-2. **Fund.** Creator-only, before `claim_start`.
-   - Spend the state UTxO with `Fund`.
-   - Add ADA from the wallet.
-   - Recreate the state output at the same address with the same NFT.
-   - `new_deposited = old_deposited + added_lovelace`.
-   - Output lovelace = `reserve + sum(outstanding) + residual` (before claims this equals `reserve + deposited`).
-   - Participants must remain byte-for-byte unchanged.
-3. **Distribute.** Creator-only, `claim_start <= lower bound` and `upper bound < claim_expiry`.
-   - Pay each indexed participant exactly `outstanding`.
-   - Each participant output: exact address, exactly `outstanding` lovelace, ADA only, no datum.
-   - Update indexed participants' `paid` to their entitlement.
-   - Recreate the state output with value reduced by the payments.
-   - Set phase to `Completed` exactly when all participants are fully paid.
-   - Reject duplicate indices.
-4. **Claim.** Participant-only, same window.
-   - One index, signer must be that participant's payment key hash.
-   - Same output and accounting rules as one-element Distribute.
-   - A participant already paid has `outstanding == 0`, so the minimum-ADA/output check prevents a second claim.
-5. **Cancel.** Creator-only, validity range entirely before `claim_start`.
-   - Spend the state UTxO with `Cancel`.
-   - Burn `-1` of the agreement NFT.
-   - Pay the full input lovelace to the creator address; ADA only.
-6. **Sweep.** Permissionless, validity range entirely after `claim_expiry`.
-   - Spend the state UTxO with `Sweep`.
-   - Burn `-1` of the agreement NFT.
-   - Pay exactly `reserve + sum(outstanding) + residual` to the creator address; ADA only.
+- Live-provider/devnet verification of sweep and of negative flows (duplicate claims, competing transitions, insufficient funds, rounding).
+- Confirm transaction balancing, minimum ADA and fee behavior with real protocol parameters.
+- Conflict handling for concurrent transitions on the shared state UTxO.
+- Frontend wiring of the implemented methods.
 
-MeshJS notes:
+Remaining protocol rules the flows rely on:
 
-- `TxBuilder` supports `invalidBefore(slot)` and `invalidHereafter(slot)`.
-- Validity bounds are POSIX milliseconds in V3.
-- `is_entirely_before(range, claim_start)` means the upper bound must be strictly less than `claim_start`.
-- `is_entirely_after(range, claim_expiry)` means the lower bound must be strictly greater than `claim_expiry`.
-- Use `mConStr0`, `mConStr1`, `mConStr2`, `mConStr3` and `mConStr(4, [])` for redeemers.
-- Reuse the helpers in `off-chain/src/contract.ts` for wallet/provider patterns and `deserializeDatum`.
-- Never log signing material or seed phrases.
+- **Fund.** Creator-only, before `claim_start`; participants unchanged; state value = accounting identity.
+- **Distribute / Claim.** Window `claim_start <= lower bound` and `upper bound < claim_expiry`; pay exact `outstanding`; each participant output at least `MIN_PARTICIPANT_LOVELACE`; reject duplicate indices; `Completed` when all paid.
+- **Cancel.** Creator-only, entirely before `claim_start`; burn NFT; pay full input lovelace to creator.
+- **Sweep.** Permissionless, entirely after `claim_expiry`; burn NFT; pay state value to creator.
+- Validity bounds are POSIX milliseconds in V3. Never log signing material or seed phrases.
 
 ### Frontend
 
@@ -183,7 +162,7 @@ They do not import `revora.ts`, build transactions, sign, submit or track confir
 - **Fees and minimum ADA.** Participant outputs require at least `2_000_000` lovelace. Large payment lists may need fee/size planning. The validator checks amounts, not transaction size.
 - **Cancellation vs. stray funds.** Cancel pays exactly the input lovelace to the creator. Any UTxO at the address without the NFT is not consumed by the cancel transaction.
 - **Concurrency.** The shared state UTxO serializes transitions; expect contention and rebuild/retry handling in off-chain code.
-- **Devnet.** Integration and end-to-end flows have not been run.
+- **Devnet.** Create, fund, partial distribute, single-participant claim and cancel pass against live Yaci. Sweep and negative/conflict flows are not run. The legacy gift-card integration test still blocks a plain full-suite run with `INDEXER_URL` set.
 
 ## Repository state
 
@@ -194,8 +173,9 @@ Relevant files:
 - `on-chain/validators/revora_validator.ak` — validator, helpers and 31 tests
 - `on-chain/lib/agreement_types.ak` — datum/redeemer ABI
 - `on-chain/plutus.json` and `blueprint/plutus.json` — regenerated blueprint
-- `off-chain/src/revora.ts` — current off-chain bindings (create only)
+- `off-chain/src/revora.ts` — off-chain lifecycle, datum/redeemer and submission bindings
 - `off-chain/src/revora.test.ts` — accounting and redeemer-encoding tests
+- `off-chain/src/revora.integration.test.ts` — live Yaci lifecycle test
 - `off-chain/src/contract.ts` — MeshJS patterns to reuse
 - `off-chain/src/blueprint.generated.ts` — bundled blueprint; regenerated by `npm run bundle-blueprint`
 - `frontend/index.html`, `frontend/app.js` — static UI
@@ -213,7 +193,8 @@ Copy-Item -LiteralPath "on-chain\plutus.json" -Destination "blueprint\plutus.jso
 
 # Off-chain
 npm --prefix off-chain run typecheck
-npm --prefix off-chain test
+npx --prefix off-chain vitest run src/revora.test.ts
+npx --prefix off-chain vitest run src/revora.integration.test.ts
 ```
 
-Do not run `just test` expecting a full pass until the devnet path is fixed and off-chain lifecycle tests exist.
+Do not run `npm test` expecting a full pass until the legacy gift-card integration test is fixed or excluded; the REVORA unit and devnet tests pass separately.
