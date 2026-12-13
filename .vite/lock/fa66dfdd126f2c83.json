@@ -1,0 +1,19 @@
+{
+  "command": "dev",
+  "root": "D:/Revora/revora",
+  "configFile": null,
+  "mode": "development",
+  "pid": 17092,
+  "startTime": "win32:639326785718266801",
+  "urls": {
+    "local": [
+      "http://localhost:5180/"
+    ],
+    "network": [
+      "http://192.168.56.1:5180/",
+      "http://192.168.0.242:5180/",
+      "http://172.31.32.1:5180/",
+      "http://192.168.160.1:5180/"
+    ]
+  }
+}

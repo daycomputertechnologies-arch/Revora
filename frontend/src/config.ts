@@ -12,11 +12,13 @@ export function readChainEnv(
 ): ChainEnv {
   const value = (key: string) => (source[key] ?? "").trim();
   const cardanoNetwork = value("CARDANO_NETWORK").toLowerCase();
+  const blockfrostUrl = value("BLOCKFROST_URL");
+  const blockfrostProjectId = value("BLOCKFROST_PROJECT_ID");
 
   return {
     indexerUrl: value("INDEXER_URL"),
     yaciAdminUrl: value("YACI_ADMIN_URL"),
-    blockfrostProjectId: value("BLOCKFROST_PROJECT_ID"),
+    blockfrostProjectId: blockfrostUrl || blockfrostProjectId,
     cardanoNetwork: cardanoNetwork || "preview",
   };
 }

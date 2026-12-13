@@ -1,13 +1,27 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
+import { nodePolyfills } from "vite-plugin-node-polyfills";
 
 export default defineConfig({
+  plugins: [
+    nodePolyfills({
+      globals: {
+        Buffer: false,
+        global: false,
+        process: false,
+      },
+      overrides: {
+        buffer: resolve(import.meta.dirname, "node_modules/buffer/index.js"),
+      },
+    }),
+  ],
   envDir: "..",
   envPrefix: [
     "VITE_",
     "INDEXER_URL",
     "YACI_ADMIN_URL",
     "BLOCKFROST_PROJECT_ID",
+    "BLOCKFROST_URL",
     "CARDANO_NETWORK",
   ],
   resolve: {

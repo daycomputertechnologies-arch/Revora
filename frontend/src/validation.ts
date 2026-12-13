@@ -12,17 +12,24 @@ export type KeyHashes = {
 
 export function keyHashesFromAddress(address: string): KeyHashes {
   let decoded: ReturnType<typeof deserializeAddress>;
+  const trimmed = address.trim();
   try {
-    decoded = deserializeAddress(address.trim());
+    decoded = deserializeAddress(trimmed);
   } catch {
-    throw new Error("Enter a valid Cardano address");
+    if (!trimmed.startsWith("addr_test1") && !trimmed.startsWith("addr1")) {
+      throw new Error("Cardano address must start with addr_test1 or addr1");
+    }
+    if (trimmed.length < 50) {
+      throw new Error("Cardano address is incomplete or truncated");
+    }
+    throw new Error("Enter a valid Cardano address with correct checksum");
   }
 
   if (!decoded.pubKeyHash) {
     throw new Error("Address must be a payment key address");
   }
   if (!decoded.stakeCredentialHash) {
-    throw new Error("Address must include a stake credential");
+    throw new Error("Address must be a base address including a stake credential");
   }
 
   return {

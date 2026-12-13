@@ -188,6 +188,25 @@ export function validateAgreementInput(input: RevoraAgreementInput): void {
   }
 }
 
+export function uniqueParticipantIndices(
+  participantCount: number,
+  indices: number[],
+): number[] {
+  if (indices.length === 0) {
+    throw new Error("At least one participant index is required");
+  }
+  for (const index of indices) {
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= participantCount
+    ) {
+      throw new Error(`Participant index ${index} is out of range`);
+    }
+  }
+  return [...new Set(indices)];
+}
+
 export function entitlementLovelace(
   deposited: bigint,
   allocationBps: number,
@@ -676,6 +695,9 @@ export class RevoraContract {
     if (state.phase !== "Active") {
       throw new Error("Agreement is not active");
     }
+    if (Date.now() >= state.claimStart) {
+      throw new Error("Agreement claim window has started; funding is closed");
+    }
 
     const inputLovelace = RevoraContract.lovelaceOf(agreementUtxo);
     const nextState: AgreementState = {
@@ -890,10 +912,10 @@ export class RevoraContract {
       throw new Error("Agreement is not active");
     }
 
-    const uniqueIndices = [...new Set(indices)];
-    if (uniqueIndices.length === 0) {
-      throw new Error("At least one participant index is required");
-    }
+    const uniqueIndices = uniqueParticipantIndices(
+      state.participants.length,
+      indices,
+    );
 
     let payments = 0n;
     const participants = state.participants.map((participant, index) => {

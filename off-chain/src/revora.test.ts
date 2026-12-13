@@ -18,6 +18,7 @@ import {
   RevoraSubmitError,
   submitAgreementTx,
   sweepRedeemerData,
+  uniqueParticipantIndices,
   validateAgreementInput,
   type AgreementState,
   type PlutusJsonNode,
@@ -66,6 +67,17 @@ describe("REVORA off-chain accounting", () => {
         participants: [valid.participants[0], valid.participants[0]],
       }),
     ).toThrow(/unique/);
+  });
+
+  it("deduplicates valid participant index requests", () => {
+    expect(uniqueParticipantIndices(3, [2, 0, 2])).toEqual([2, 0]);
+  });
+
+  it("rejects empty, negative, fractional and out-of-range indices", () => {
+    expect(() => uniqueParticipantIndices(3, [])).toThrow(/At least one/);
+    expect(() => uniqueParticipantIndices(3, [-1])).toThrow(/out of range/);
+    expect(() => uniqueParticipantIndices(3, [1.5])).toThrow(/out of range/);
+    expect(() => uniqueParticipantIndices(3, [3])).toThrow(/out of range/);
   });
 });
 

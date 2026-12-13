@@ -3,7 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07101b" />
+    <meta
+      name="description"
+      content="REVORA is a Cardano protocol for shared revenue agreements with on-chain allocations, transparent deposits, and self-settling claims."
+    />
     <title>REVORA - Revenue Agreements</title>
+    <script>
+      globalThis.global = globalThis;
+      if (!globalThis.process) {
+        globalThis.process = {
+          browser: true,
+          env: { NODE_ENV: "production" },
+          version: "",
+          versions: {},
+          nextTick: function (callback) {
+            var args = Array.prototype.slice.call(arguments, 1);
+            queueMicrotask(function () {
+              callback.apply(null, args);
+            });
+          },
+          cwd: function () {
+            return "/";
+          },
+        };
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>

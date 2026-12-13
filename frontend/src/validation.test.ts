@@ -23,8 +23,10 @@ describe("keyHashesFromAddress", () => {
     });
   });
 
-  it("rejects malformed addresses", () => {
-    expect(() => keyHashesFromAddress("not-an-address")).toThrow();
+  it("rejects malformed addresses with helpful errors", () => {
+    expect(() => keyHashesFromAddress("not-an-address")).toThrow(/must start with/);
+    expect(() => keyHashesFromAddress("addr_test1short")).toThrow(/incomplete or truncated/);
+    expect(() => keyHashesFromAddress("addr_test1qquhp42pg6h88ge40glf0mtwle9ntrem7sum6tuusqjx2w5")).toThrow(/checksum/);
   });
 
   it("rejects addresses without a stake credential", () => {

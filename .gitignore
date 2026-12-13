@@ -26,3 +26,4 @@ Thumbs.db
 
 # Local Cardano skills junction (kept outside Git)
 .agents/skills/
+.vercel

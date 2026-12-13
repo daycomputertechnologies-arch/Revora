@@ -123,6 +123,46 @@ fn state_outputs_at(
   )
 }
 
+fn holds_agreement_token(
+  value: assets.Assets,
+  asset_name: assets.AssetName,
+) -> Bool {
+  list.any(
+    assets.flatten(value),
+    fn(token) {
+      let (_, token_name, quantity) = token
+      token_name == asset_name && quantity > 0
+    },
+  )
+}
+
+fn agreement_input_count(
+  tx: Transaction,
+  asset_name: assets.AssetName,
+) -> Int {
+  list.foldl(
+    tx.inputs,
+    0,
+    fn(input, total) {
+      if holds_agreement_token(input.output.value, asset_name) {
+        total + 1
+      } else {
+        total
+      }
+    },
+  )
+}
+
+fn paid_bounds_valid(datum: AgreementDatum) -> Bool {
+  list.all(
+    datum.participants,
+    fn(participant) {
+      participant.paid >= 0
+        && participant.paid <= entitlement(datum, participant)
+    },
+  )
+}
+
 fn inline_agreement(output: Output) -> Option<AgreementDatum> {
   when output.datum is {
     InlineDatum(data) -> {
@@ -248,10 +288,11 @@ fn validate_minted_agreement_output(
               datum.agreement_nft_name == asset_name,
               datum.phase == Active,
               datum.reserve >= 0,
+              datum.deposited == 0,
               datum.claim_expiry - datum.claim_start >= minimum_claim_window,
               all_allocations_valid(datum.participants),
               unique_addresses(datum.participants),
-              list.all(datum.participants, fn(participant) { participant.paid == 0 }),
+              paid_bounds_valid(datum),
               assets.lovelace_of(single_output.value) >= minimum_participant_lovelace,
               assets.lovelace_of(single_output.value)
                 == datum.reserve
@@ -290,6 +331,8 @@ validator agreement(
       ),
       all_allocations_valid(input_datum.participants),
       unique_addresses(input_datum.participants),
+      paid_bounds_valid(input_datum),
+      agreement_input_count(tx, agreement_name) == 1,
       input_datum.reserve >= 0,
       input_datum.deposited >= 0,
       when redeemer is {
@@ -308,6 +351,7 @@ validator agreement(
               input_datum.agreement_nft_name,
             ),
             immutable_terms(input_datum, next_datum),
+            paid_bounds_valid(next_datum),
             next_datum.phase == Active,
             next_datum.participants == input_datum.participants,
             next_datum.deposited > input_datum.deposited,
@@ -353,13 +397,10 @@ validator agreement(
               input_datum.agreement_nft_name,
             ),
             immutable_terms(input_datum, next_datum),
+            paid_bounds_valid(next_datum),
             next_datum.deposited == input_datum.deposited,
             next_datum.participants
-              == update_paid_participants(
-                input_datum,
-                next_datum,
-                participant_indices,
-              ),
+              == update_paid_participants(input_datum, participant_indices),
             new_outstanding == (old_outstanding - payments),
             assets.lovelace_of(next_output.value)
               == next_datum.reserve
@@ -399,11 +440,11 @@ validator agreement(
               input_datum.agreement_nft_name,
             ),
             immutable_terms(input_datum, next_datum),
+            paid_bounds_valid(next_datum),
             next_datum.deposited == input_datum.deposited,
             next_datum.participants
               == update_paid_participants(
                 input_datum,
-                next_datum,
                 [participant_index],
               ),
             assets.lovelace_of(next_output.value)
@@ -449,6 +490,7 @@ validator agreement(
             )
           and {
             interval.is_entirely_after(tx.validity_range, input_datum.claim_expiry),
+            assets.lovelace_of(input_value) == state_value,
             mint_burned(tx, input_datum.agreement_nft_policy, input_datum.agreement_nft_name),
             list.length(creator_outputs) == 1,
           }
@@ -464,16 +506,13 @@ validator agreement(
 
 fn update_paid_participants(
   old: AgreementDatum,
-  next: AgreementDatum,
   indices: List<Int>,
 ) -> List<Participant> {
   list.indexed_map(
-    next.participants,
+    old.participants,
     fn(index, participant) {
       if list.has(indices, index) {
-        let entitlement_value =
-          old.deposited * participant.allocation_bps / basis_points
-        Participant { ..participant, paid: entitlement_value }
+        Participant { ..participant, paid: entitlement(old, participant) }
       } else {
         participant
       }
@@ -1408,5 +1447,279 @@ test fund_with_changed_paid_fails() fail {
     Fund,
     mock_ref(0),
     tx,
+  )
+}
+
+test fund_with_two_agreement_inputs_fails() fail {
+  let second_input =
+    Input {
+      output_reference: mock_ref(1),
+      output: Output {
+        address: mock_agreement_address(),
+        value:
+          assets.from_lovelace(180_000_001)
+            |> assets.add(
+              #"77777777777777777777777777777777777777777777777777777777",
+              agreement_asset_name,
+              1,
+            ),
+        datum: InlineDatum(mock_valid_datum()),
+        reference_script: None,
+      },
+    }
+  let tx =
+    Transaction {
+      ..mock_tx_with_state_input(),
+      inputs: [mock_state_input(), second_input],
+      validity_range: interval.entirely_before(99),
+      extra_signatories:
+        [#"55555555555555555555555555555555555555555555555555555555"],
+      outputs: [
+        Output {
+          address: mock_agreement_address(),
+          value:
+            assets.from_lovelace(205_000_001)
+              |> assets.add(
+                #"77777777777777777777777777777777777777777777777777777777",
+                agreement_asset_name,
+                1,
+              ),
+          datum: InlineDatum(
+            AgreementDatum {
+              ..mock_valid_datum(),
+              deposited: 200_000_001,
+            },
+          ),
+          reference_script: None,
+        },
+      ],
+    }
+  agreement.spend(
+    mock_ref(0),
+    agreement_asset_name,
+    Some(mock_valid_datum()),
+    Fund,
+    mock_ref(0),
+    tx,
+  )
+}
+
+test distribute_unselected_negative_paid_fails() fail {
+  let next_datum =
+    AgreementDatum {
+      ..mock_valid_datum(),
+      participants: [
+        Participant {
+          ..mock_participant(1, 1, 5_000),
+          paid: 87_500_000,
+        },
+        Participant {
+          ..mock_participant(2, 2, 3_000),
+          paid: -100,
+        },
+        Participant {
+          ..mock_participant(2, 1, 2_000),
+          paid: 100,
+        },
+      ],
+    }
+  let tx =
+    Transaction {
+      ..mock_tx_with_state_input(),
+      validity_range: interval.between(100, 199),
+      extra_signatories:
+        [#"55555555555555555555555555555555555555555555555555555555"],
+      outputs: [
+        Output {
+          address: mock_agreement_address(),
+          value:
+            assets.from_lovelace(92_500_001)
+              |> assets.add(
+                #"77777777777777777777777777777777777777777777777777777777",
+                agreement_asset_name,
+                1,
+              ),
+          datum: InlineDatum(next_datum),
+          reference_script: None,
+        },
+        Output {
+          address: participant_address(mock_participant(1, 1, 5_000)),
+          value: assets.from_lovelace(87_500_000),
+          datum: NoDatum,
+          reference_script: None,
+        },
+      ],
+    }
+  agreement.spend(
+    mock_ref(0),
+    agreement_asset_name,
+    Some(mock_valid_datum()),
+    Distribute { participant_indices: [0] },
+    mock_ref(0),
+    tx,
+  )
+}
+
+test distribute_unselected_over_entitlement_fails() fail {
+  let next_datum =
+    AgreementDatum {
+      ..mock_valid_datum(),
+      participants: [
+        Participant {
+          ..mock_participant(1, 1, 5_000),
+          paid: 87_500_000,
+        },
+        Participant {
+          ..mock_participant(2, 2, 3_000),
+          paid: 52_500_001,
+        },
+        Participant {
+          ..mock_participant(2, 1, 2_000),
+          paid: 34_999_999,
+        },
+      ],
+    }
+  let tx =
+    Transaction {
+      ..mock_tx_with_state_input(),
+      validity_range: interval.between(100, 199),
+      extra_signatories:
+        [#"55555555555555555555555555555555555555555555555555555555"],
+      outputs: [
+        Output {
+          address: mock_agreement_address(),
+          value:
+            assets.from_lovelace(92_500_001)
+              |> assets.add(
+                #"77777777777777777777777777777777777777777777777777777777",
+                agreement_asset_name,
+                1,
+              ),
+          datum: InlineDatum(next_datum),
+          reference_script: None,
+        },
+        Output {
+          address: participant_address(mock_participant(1, 1, 5_000)),
+          value: assets.from_lovelace(87_500_000),
+          datum: NoDatum,
+          reference_script: None,
+        },
+      ],
+    }
+  agreement.spend(
+    mock_ref(0),
+    agreement_asset_name,
+    Some(mock_valid_datum()),
+    Distribute { participant_indices: [0] },
+    mock_ref(0),
+    tx,
+  )
+}
+
+test sweep_with_extra_input_lovelace_fails() fail {
+  let completed_datum =
+    AgreementDatum {
+      ..mock_valid_datum(),
+      participants: [
+        Participant {
+          ..mock_participant(1, 1, 5_000),
+          paid: 87_500_000,
+        },
+        Participant {
+          ..mock_participant(2, 2, 3_000),
+          paid: 52_500_000,
+        },
+        Participant {
+          ..mock_participant(2, 1, 2_000),
+          paid: 35_000_000,
+        },
+      ],
+      phase: Completed,
+    }
+  let state_input =
+    Input {
+      output_reference: mock_ref(0),
+      output: Output {
+        address: mock_agreement_address(),
+        value:
+          assets.from_lovelace(5_000_002)
+            |> assets.add(
+              #"77777777777777777777777777777777777777777777777777777777",
+              agreement_asset_name,
+              1,
+            ),
+        datum: InlineDatum(completed_datum),
+        reference_script: None,
+      },
+    }
+  let tx =
+    Transaction {
+      ..placeholder,
+      inputs: [state_input],
+      validity_range: interval.entirely_after(200),
+      mint:
+        assets.from_asset(
+          #"77777777777777777777777777777777777777777777777777777777",
+          agreement_asset_name,
+          -1,
+        ),
+      outputs: [
+        Output {
+          address: creator_address(completed_datum),
+          value: assets.from_lovelace(5_000_001),
+          datum: NoDatum,
+          reference_script: None,
+        },
+      ],
+    }
+  agreement.spend(
+    mock_ref(0),
+    agreement_asset_name,
+    Some(completed_datum),
+    Sweep,
+    mock_ref(0),
+    tx,
+  )
+}
+
+test mint_with_initial_deposit_fails() fail {
+  let policy =
+    #"77777777777777777777777777777777777777777777777777777777"
+  let datum =
+    AgreementDatum {
+      ..mock_creation_datum(policy),
+      deposited: 1,
+    }
+  let value =
+    assets.from_lovelace(5_000_001)
+      |> assets.add(policy, agreement_asset_name, 1)
+  agreement_mint.mint(
+    mock_ref(0),
+    agreement_asset_name,
+    mock_spend_hash(),
+    MintAgreement,
+    policy,
+    mock_mint_tx(policy, datum, value),
+  )
+}
+
+test mint_with_negative_deposit_fails() fail {
+  let policy =
+    #"77777777777777777777777777777777777777777777777777777777"
+  let datum =
+    AgreementDatum {
+      ..mock_creation_datum(policy),
+      deposited: -1,
+    }
+  let value =
+    assets.from_lovelace(4_999_999)
+      |> assets.add(policy, agreement_asset_name, 1)
+  agreement_mint.mint(
+    mock_ref(0),
+    agreement_asset_name,
+    mock_spend_hash(),
+    MintAgreement,
+    policy,
+    mock_mint_tx(policy, datum, value),
   )
 }
