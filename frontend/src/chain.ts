@@ -38,6 +38,12 @@ export async function createChain(env: ChainEnv): Promise<ChainContext> {
   }
 
   const provider = new KoiosProvider(networkName);
+  // Route through corsproxy.io to bypass browser CORS restrictions on koios.rest
+  const rawProvider = provider as unknown as { _axiosInstance?: { defaults?: { baseURL?: string } } };
+  if (rawProvider._axiosInstance?.defaults) {
+    rawProvider._axiosInstance.defaults.baseURL = `https://corsproxy.io/?${encodeURIComponent(`https://${networkName}.koios.rest/api/v1`)}`;
+  }
+
   return {
     provider,
     network: networkName,
