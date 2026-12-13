@@ -26,14 +26,13 @@ export async function createChain(env: ChainEnv): Promise<ChainContext> {
     throw new Error(`Unsupported network "${networkName}"; use preview or preprod`);
   }
 
-  // Use standard Blockfrost endpoint for preprod with user project id or public demo fallback
-  const projectId = env.blockfrostProjectId || "preprodGkXN...MYAPIKEY";
-  const provider = new BlockfrostProvider(projectId, 0);
+  // Use KoiosProvider directly. Koios REST API supports browser requests out-of-the-box.
+  const provider = new KoiosProvider(networkName);
 
   return {
     provider,
     network: networkName,
-    label: `Blockfrost ${networkName}`,
+    label: `Koios ${networkName}`,
     explorerBase: EXPLORER_BASES[networkName],
   };
 }
