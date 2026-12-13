@@ -1,5 +1,6 @@
 import {
   BlockfrostProvider,
+  KoiosProvider,
   customNetwork,
   YaciProvider,
   type NetworkInput,
@@ -25,16 +26,18 @@ export async function createChain(env: ChainEnv): Promise<ChainContext> {
     throw new Error(`Unsupported network "${networkName}"; use preview or preprod`);
   }
 
-  // Use standard Blockfrost endpoint for preprod with a public test/demo token or proxy if available,
-  // or a fallback blockfrost public instance. Since blockfrost requires project_id, let's use the standard Blockfrost preprod URL.
-  // Note: Blockfrost requires a valid project_id header.
-  const projectId = env.blockfrostProjectId || "preprodGkXN...MYAPIKEY";
-  const provider = new BlockfrostProvider(projectId, 0);
+  // Use a public serverless CORS proxy worker or api endpoint if needed,
+  // or use Koios directly with api.allorigins.win or thingproxy
+  const provider = new KoiosProvider(networkName);
+  const rawProvider = provider as unknown as { _axiosInstance?: { defaults?: { baseURL?: string } } };
+  if (rawProvider._axiosInstance?.defaults) {
+    rawProvider._axiosInstance.defaults.baseURL = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://${networkName}.koios.rest/api/v1`)}`;
+  }
 
   return {
     provider,
     network: networkName,
-    label: `Blockfrost ${networkName}`,
+    label: `Koios ${networkName}`,
     explorerBase: EXPLORER_BASES[networkName],
   };
 }
