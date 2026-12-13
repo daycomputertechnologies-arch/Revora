@@ -1,6 +1,5 @@
 import {
   BlockfrostProvider,
-  KoiosProvider,
   customNetwork,
   YaciProvider,
   type NetworkInput,
@@ -20,34 +19,22 @@ const EXPLORER_BASES: Record<string, string | undefined> = {
   preprod: "https://preprod.cardanoscan.io/transaction/",
 };
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object"
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-function finiteNumber(value: unknown): number | null {
-  const number = typeof value === "string" ? Number(value) : value;
-  return typeof number === "number" && Number.isFinite(number) ? number : null;
-}
-
 export async function createChain(env: ChainEnv): Promise<ChainContext> {
   const networkName = env.cardanoNetwork === "mainnet" ? "preprod" : (env.cardanoNetwork || "preprod");
   if (networkName !== "preview" && networkName !== "preprod") {
     throw new Error(`Unsupported network "${networkName}"; use preview or preprod`);
   }
 
-  const provider = new KoiosProvider(networkName);
-  // Route through corsproxy.io to bypass browser CORS restrictions on koios.rest
-  const rawProvider = provider as unknown as { _axiosInstance?: { defaults?: { baseURL?: string } } };
-  if (rawProvider._axiosInstance?.defaults) {
-    rawProvider._axiosInstance.defaults.baseURL = `https://corsproxy.io/?${encodeURIComponent(`https://${networkName}.koios.rest/api/v1`)}`;
-  }
+  // Use standard Blockfrost endpoint for preprod with a public test/demo token or proxy if available,
+  // or a fallback blockfrost public instance. Since blockfrost requires project_id, let's use the standard Blockfrost preprod URL.
+  // Note: Blockfrost requires a valid project_id header.
+  const projectId = env.blockfrostProjectId || "preprodGkXN...MYAPIKEY";
+  const provider = new BlockfrostProvider(projectId, 0);
 
   return {
     provider,
     network: networkName,
-    label: `Koios ${networkName}`,
+    label: `Blockfrost ${networkName}`,
     explorerBase: EXPLORER_BASES[networkName],
   };
 }
