@@ -189,11 +189,16 @@ function renderShell(): void {
           <div class="hero">
             <div class="hero-copy">
               <span class="eyebrow">Cardano · shared revenue agreements</span>
+              <div class="hero-badges">
+                <span class="badge">Live on preprod</span>
+                <span class="badge terminal">Testnet · unaudited</span>
+              </div>
               <h1>Revenue sharing that settles itself.</h1>
               <p class="lede">Create one on-chain agreement, fund it over time, and let every participant claim their exact share. No spreadsheet reconciliation. No custody.</p>
               <div class="hero-actions">
                 <a class="button primary" href="#/create">Create agreement ${icon("arrow")}</a>
                 <a class="button ghost" href="#/how">How it works</a>
+                <a class="button ghost" href="https://www.youtube.com/watch?v=WDPaWVfpncU" target="_blank" rel="noreferrer">Watch the demo</a>
               </div>
               <div class="trust-row">
                 <span>${icon("shield")} NFT-bound state</span>
@@ -222,6 +227,53 @@ function renderShell(): void {
               </div>
             </aside>
           </div>
+
+          <section class="section" id="preprod-evidence">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Seen on preprod</span>
+                <h2>One agreement, settled on chain</h2>
+              </div>
+              <a class="text-link" href="https://preprod.cardanoscan.io/transaction/d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe" target="_blank" rel="noreferrer">Open the transaction ${icon("arrow")}</a>
+            </div>
+            <p class="lede">Created in this app on 14 December 2026. Every value below is read from the chain, not a mock.</p>
+            <div class="evidence-grid">
+              <article class="evidence-item">
+                <span class="evidence-label">Creation transaction</span>
+                <a class="mono hash" href="https://preprod.cardanoscan.io/transaction/d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe" target="_blank" rel="noreferrer">d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe</a>
+                <p>2,976 bytes · fee 0.314152 ADA · block 5,528,107</p>
+              </article>
+              <article class="evidence-item">
+                <span class="evidence-label">Agreement address</span>
+                <a class="mono hash" href="https://preprod.cardanoscan.io/address/addr_test1wzjlwjg5emwzx099g6d0ruhdqez3tem7mjvtqflt3vmk5lgk6tx0e" target="_blank" rel="noreferrer">addr_test1wzjlwjg5emwzx099g6d0ruhdqez3tem7mjvtqflt3vmk5lgk6tx0e</a>
+                <p>Parameterized script address for this agreement.</p>
+              </article>
+              <article class="evidence-item">
+                <span class="evidence-label">Agreement NFT policy</span>
+                <a class="mono hash" href="https://preprod.cardanoscan.io/transaction/d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe" target="_blank" rel="noreferrer">8ab043478f9655e4ee1057d70138758d61453b011037f16e9a69f91a</a>
+                <p>One-shot policy bound to the seed UTxO and spend script hash.</p>
+              </article>
+              <article class="evidence-item">
+                <span class="evidence-label">State UTxO</span>
+                <a class="mono hash" href="https://preprod.cardanoscan.io/transaction/d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe" target="_blank" rel="noreferrer">d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe#0</a>
+                <p>Active · reserve 3.00 ADA · deposited 0.00 ADA.</p>
+              </article>
+              <article class="evidence-item">
+                <span class="evidence-label">Terms locked in the datum</span>
+                <p><strong>1 participant · 100%</strong></p>
+                <p>Claim window: 21 Dec 2026, 1:38 PM to 20 Jan 2027, 1:38 PM.</p>
+              </article>
+              <article class="evidence-item">
+                <span class="evidence-label">Seed UTxO</span>
+                <span class="mono hash">ad3039738ea6998287f269ac9a2512d4af17d3dfbd01d435caaf93959934cdf6#0</span>
+                <p>Address and policy above are derived from this reference.</p>
+              </article>
+            </div>
+            <div class="panel-note">
+              <span class="note-mark">02</span>
+              <p>REVORA is parameterized per agreement. Another agreement gets a different address and policy, derived from its own seed UTxO. There is no shared registry.</p>
+            </div>
+          </section>
 
           <section class="section">
             <div class="section-head">
@@ -415,11 +467,82 @@ function renderShell(): void {
           </section>
 
           <section class="section">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Tried and refused</span>
+                <h2>Attacks the validator rejects</h2>
+              </div>
+            </div>
+            <p class="lede">Each case below is a unit test against the Aiken validator. The contract refuses the transaction before it reaches the chain.</p>
+            <div class="faq">
+              <details><summary>Spend two agreements in one transaction <span class="badge terminal">refused</span></summary><p>Every lifecycle transaction must consume exactly one REVORA state input. <span class="mono">fund_with_two_agreement_inputs_fails</span></p></details>
+              <details><summary>Move paid value between unselected participants <span class="badge terminal">refused</span></summary><p>The successor participant list is rebuilt from the input datum. Unselected records must stay byte-for-byte unchanged, and paid must stay between zero and entitlement. <span class="mono">distribute_unselected_over_entitlement_fails</span>, <span class="mono">distribute_unselected_negative_paid_fails</span></p></details>
+              <details><summary>Sweep more than the state holds <span class="badge terminal">refused</span></summary><p>Sweep pays exactly the state value. Extra lovelace attached to the input cannot be redirected to the creator. <span class="mono">sweep_with_extra_input_lovelace_fails</span></p></details>
+              <details><summary>Create the agreement with a starting deposit <span class="badge terminal">refused</span></summary><p>Creation requires deposited to equal zero, so funding rules and the claim window cannot be bypassed at mint. <span class="mono">mint_with_initial_deposit_fails</span></p></details>
+              <details><summary>Create with a negative deposit <span class="badge terminal">refused</span></summary><p>Negative accounting would create an unspendable state. Mint rejects it. <span class="mono">mint_with_negative_deposit_fails</span></p></details>
+              <details><summary>Duplicate the state output or a participant output <span class="badge terminal">refused</span></summary><p>One state output and at most one output per selected participant. Duplicates and extra state outputs are rejected. <span class="mono">duplicate_participant_output_rejected</span>, <span class="mono">multiple_state_outputs_rejected</span></p></details>
+              <details><summary>Fund after claims open, or without the creator <span class="badge terminal">refused</span></summary><p>Funding is closed at claim start and requires the creator signature. <span class="mono">fund_at_or_after_claim_start_fails</span>, <span class="mono">fund_without_creator_signature_fails</span></p></details>
+              <details><summary>Mint with invalid terms <span class="badge terminal">refused</span></summary><p>Allocations must total 10,000 bps, stay positive, avoid duplicate addresses, and pass the minimum claim window. The datum policy and asset name must match. <span class="mono">mint_invalid_allocations_fails</span>, <span class="mono">mint_wrong_datum_policy_fails</span>, <span class="mono">mint_short_claim_window_fails</span></p></details>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Stated plainly</span>
+                <h2>What it protects, and where it stops</h2>
+              </div>
+            </div>
+            <div class="info-card limits-card">
+              <ul class="check-list">
+                <li>Testnet software. It has not been audited, and it should not hold real funds.</li>
+                <li>Each agreement has its own address and policy. This app keeps a saved list in your browser and reads each agreement from its seed UTxO. There is no global registry or indexer.</li>
+                <li>The optional metadata hash is recorded in the datum, but the validator does not check its length.</li>
+                <li>Base addresses with a stake credential only. Script, enterprise, pointer and Byron addresses are out of scope.</li>
+                <li>Claim windows are at least 30 days, participants are capped at 20, and allocations must total exactly 10,000 basis points.</li>
+                <li>The script is immutable. A new agreement gets a new address and policy; there is no upgrade path.</li>
+                <li>Sweep is permissionless after expiry and burns the NFT. The remaining reserve and unclaimed amounts go to the creator.</li>
+                <li>Payments update the shared state UTxO. The protocol never takes custody.</li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="section">
+            <div class="section-head">
+              <div>
+                <span class="eyebrow">Under the hood</span>
+                <h2>Small surface, tested hard</h2>
+              </div>
+            </div>
+            <div class="how-grid">
+              <article class="info-card">
+                <span class="eyebrow">37 checks</span>
+                <h2>On-chain</h2>
+                <p>Aiken covers mint, fund, distribute, claim, cancel, sweep, the regressions from the security review, and every refusal case above.</p>
+              </article>
+              <article class="info-card">
+                <span class="eyebrow">34 passed · 2 skipped</span>
+                <h2>Off-chain</h2>
+                <p>MeshJS builders and redeemer encodings. The two skipped tests are devnet integration tests that need a running Yaci devnet.</p>
+              </article>
+              <article class="info-card">
+                <span class="eyebrow">40 tests</span>
+                <h2>Frontend</h2>
+                <p>Validation, chain selection, formatting, saved agreements, and wallet actions run in Vitest.</p>
+              </article>
+            </div>
+            <div class="panel-note">
+              <span class="note-mark">03</span>
+              <p>Integer accounting only: lovelace for value, basis points for shares. Minimum state is 2 ADA. One agreement cost 2,976 bytes on preprod.</p>
+            </div>
+          </section>
+
+          <section class="section">
             <div class="section-head"><div><span class="eyebrow">Details</span><h2>Common questions</h2></div></div>
             <div class="faq">
               <details><summary>What happens if a participant never claims?</summary><p>After the claim window expires, anyone can sweep the agreement. The remaining reserve returns to the creator, and the NFT is burned.</p></details>
               <details><summary>Can the creator change allocations after creation?</summary><p>No. The allocation schedule is fixed in the datum. Only paid amounts change as distributions and claims happen.</p></details>
-              <details><summary>What stops one transaction from spending two agreements?</summary><p>The validator is designed around a single REVORA agreement input per transaction. This is one of the critical review findings and will be enforced before submission.</p></details>
+              <details><summary>What stops one transaction from spending two agreements?</summary><p>The validator requires exactly one REVORA agreement state input per transaction. A transaction that spends two is rejected on-chain.</p></details>
               <details><summary>Which wallet addresses are supported?</summary><p>Base addresses with both a payment key hash and a stake credential. Script addresses and enterprise addresses are rejected in the form.</p></details>
             </div>
           </section>
@@ -428,7 +551,7 @@ function renderShell(): void {
 
       <footer class="footer">
         <span>REVORA · revenue agreements on Cardano</span>
-        <span class="mono">state UTxO + NFT + permissionless fallback</span>
+        <span class="mono footer-links"><a href="https://www.youtube.com/watch?v=WDPaWVfpncU" target="_blank" rel="noreferrer">Demo video</a> · <a href="https://github.com/daycomputertechnologies-arch/Revora" target="_blank" rel="noreferrer">GitHub</a> · state UTxO + NFT + permissionless fallback</span>
       </footer>
 
       <div id="toast" class="toast" hidden></div>
