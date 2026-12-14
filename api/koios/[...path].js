@@ -5,26 +5,22 @@ const KOIOS_HOSTS = {
 };
 
 function readRaw(req) {
-  return new Promise(function (resolve, reject) {
+  return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", function (c) {
-      chunks.push(c);
-    });
-    req.on("end", function () {
-      resolve(Buffer.concat(chunks));
-    });
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
 
-module.exports = async function handler(req, res) {
+export default async function handler(req, res) {
   try {
     const raw = req.query.path;
     const segments = Array.isArray(raw) ? raw.slice() : raw ? [raw] : [];
     const network = segments.shift() || "preprod";
     const host = KOIOS_HOSTS[network];
     if (!host) {
-      res.status(400).json({ error: "Unsupported network", network: network });
+      res.status(400).json({ error: "Unsupported network", network });
       return;
     }
 
@@ -47,7 +43,7 @@ module.exports = async function handler(req, res) {
 
     const upstream = await fetch(target, {
       method: req.method,
-      headers: headers,
+      headers,
       body: body && body.length ? body : undefined,
     });
 
@@ -62,8 +58,11 @@ module.exports = async function handler(req, res) {
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS, HEAD");
     res.send(buf);
   } catch (err) {
-    res.status(502).json({ error: "Proxy failed", message: String(err && err.message ? err.message : err) });
+    res.status(502).json({
+      error: "Proxy failed",
+      message: String(err && err.message ? err.message : err),
+    });
   }
-};
+}
 
-module.exports.config = { api: { bodyParser: false } };
+export const config = { api: { bodyParser: false } };
