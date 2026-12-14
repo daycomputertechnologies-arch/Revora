@@ -1,4 +1,18 @@
 {
   "buildCommand": "cd off-chain && npm install && npm run build && cd ../frontend && npm install && npm run build",
-  "outputDirectory": "frontend/dist"
+  "outputDirectory": "frontend/dist",
+  "rewrites": [
+    {
+      "source": "/api/koios/preprod/:path*",
+      "destination": "https://preprod.koios.rest/api/v1/:path*"
+    },
+    {
+      "source": "/api/koios/preview/:path*",
+      "destination": "https://preview.koios.rest/api/v1/:path*"
+    },
+    {
+      "source": "/api/koios/mainnet/:path*",
+      "destination": "https://api.koios.rest/api/v1/:path*"
+    }
+  ]
 }
