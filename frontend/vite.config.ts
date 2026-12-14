@@ -23,6 +23,7 @@ export default defineConfig({
     "BLOCKFROST_PROJECT_ID",
     "BLOCKFROST_URL",
     "CARDANO_NETWORK",
+    "CHAIN_PROVIDER",
   ],
   resolve: {
     alias: {

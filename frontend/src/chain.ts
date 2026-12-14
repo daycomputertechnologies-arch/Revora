@@ -19,6 +19,11 @@ const EXPLORER_BASES: Record<string, string | undefined> = {
   preprod: "https://preprod.cardanoscan.io/transaction/",
 };
 
+function isNotFound(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error);
+  return text.includes("404") || text.includes("Not Found") || text.includes("not found");
+}
+
 export async function createChain(env: ChainEnv): Promise<ChainContext> {
   const networkName =
     env.cardanoNetwork === "mainnet" ? "preprod" : env.cardanoNetwork || "preprod";
@@ -41,6 +46,17 @@ export async function createChain(env: ChainEnv): Promise<ChainContext> {
       rawProvider._axiosInstance.defaults.headers["project_id"] =
         env.blockfrostProjectId;
     }
+    // Dolos/minibf returns 404 for an address with no UTxOs (Koios returns []).
+    // Treat 404 as empty so a fresh script address does not break agreement listing.
+    const originalFetch = provider.fetchAddressUTxOs.bind(provider);
+    provider.fetchAddressUTxOs = async (address: string, asset?: string) => {
+      try {
+        return await originalFetch(address, asset);
+      } catch (error) {
+        if (isNotFound(error)) return [];
+        throw error;
+      }
+    };
     return {
       provider,
       network: networkName,
