@@ -1,32 +1,34 @@
 export type ChainEnv = {
   indexerUrl: string;
   yaciAdminUrl: string;
+  blockfrostUrl: string;
   blockfrostProjectId: string;
   cardanoNetwork: string;
 };
 
-export type ChainKind = "yaci" | "blockfrost" | "missing";
+export type ChainKind = "yaci" | "blockfrost" | "koios" | "missing";
 
 export function readChainEnv(
   source: Record<string, string | undefined>,
 ): ChainEnv {
   const value = (key: string) => (source[key] ?? "").trim();
   const cardanoNetwork = value("CARDANO_NETWORK").toLowerCase();
-  const blockfrostUrl = value("BLOCKFROST_URL");
-  const blockfrostProjectId = value("BLOCKFROST_PROJECT_ID");
 
   return {
     indexerUrl: value("INDEXER_URL"),
     yaciAdminUrl: value("YACI_ADMIN_URL"),
-    blockfrostProjectId: blockfrostUrl || blockfrostProjectId,
-    cardanoNetwork: cardanoNetwork || "preview",
+    blockfrostUrl: value("BLOCKFROST_URL"),
+    blockfrostProjectId: value("BLOCKFROST_PROJECT_ID"),
+    cardanoNetwork: cardanoNetwork || "preprod",
   };
 }
 
 export function selectChainKind(env: ChainEnv): ChainKind {
   if (env.indexerUrl) return "yaci";
-  if (env.blockfrostProjectId) return "blockfrost";
-  return "missing";
+  // Demeter / Blockfrost-compatible endpoint needs both a URL and a project token.
+  if (env.blockfrostUrl && env.blockfrostProjectId) return "blockfrost";
+  // Koios is served through the same-origin /api/koios proxy and needs no token.
+  return "koios";
 }
 
 export function runtimeChainEnv(): ChainEnv {
