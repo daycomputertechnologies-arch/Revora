@@ -1556,12 +1556,17 @@ async function handleAgreementClick(event: MouseEvent): Promise<void> {
   const container = document.querySelector<HTMLElement>("#agreementDetail");
   const contract = contractForSeed(view.saved.seed);
 
+  const fundAmountRaw =
+    container?.querySelector<HTMLInputElement>(".fund-amount")?.value ?? "";
+  const distributeIndices = [
+    ...(container?.querySelectorAll<HTMLInputElement>("input[data-index]:checked") ?? []),
+  ].map((input) => Number(input.dataset.index));
+
   setBusy(true);
   try {
     if (action === "fund") {
       if (!availability.fund) throw new Error("Funding is not available now");
-      const amountInput = container?.querySelector<HTMLInputElement>(".fund-amount");
-      const amount = parseAdaToLovelace(amountInput?.value ?? "");
+      const amount = parseAdaToLovelace(fundAmountRaw);
       const built = await contract.fundAgreement(
         wallet.wallet as unknown as TxWallet,
         view.saved.seed,
@@ -1574,9 +1579,7 @@ async function handleAgreementClick(event: MouseEvent): Promise<void> {
       }
     } else if (action === "distribute") {
       if (!availability.distribute) throw new Error("Distribution is not available now");
-      const indices = [
-        ...(container?.querySelectorAll<HTMLInputElement>("input[data-index]:checked") ?? []),
-      ].map((input) => Number(input.dataset.index));
+      const indices = distributeIndices;
       if (indices.length === 0) throw new Error("Select at least one participant");
       const built = await contract.distributeAgreement(
         wallet.wallet as unknown as TxWallet,
