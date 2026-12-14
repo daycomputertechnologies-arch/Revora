@@ -16,6 +16,17 @@
 # contract). Yaci DevKit supports Linux x64 and macOS arm64 (not Windows).
 set -eu
 
+case "$(uname -s 2>/dev/null || echo unknown)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if [ -n "${CARDANO_INIT_REQUIRE_DEVNET:-}" ]; then
+      echo "Yaci DevKit does not support Windows, but CARDANO_INIT_REQUIRE_DEVNET is set."
+      exit 1
+    fi
+    echo "Yaci DevKit does not support Windows - running the test without a devnet (it will skip)."
+    exec node integration.test.mjs
+    ;;
+esac
+
 API_URL="http://localhost:8080/api/v1/"
 LOG=".yaci-devnet.log"
 # Written by the npm `yaci-devkit` wrapper; a later `yaci-devkit` run kills the
