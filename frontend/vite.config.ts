@@ -32,5 +32,12 @@ export default defineConfig({
   server: {
     port: 5180,
     fs: { allow: [".."] },
+    proxy: {
+      "/api/koios": {
+        target: "https://preprod.koios.rest/api/v1",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/koios\/preprod/, ""),
+      },
+    },
   },
 });

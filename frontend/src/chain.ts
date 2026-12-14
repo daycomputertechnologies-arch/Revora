@@ -26,8 +26,15 @@ export async function createChain(env: ChainEnv): Promise<ChainContext> {
     throw new Error(`Unsupported network "${networkName}"; use preview or preprod`);
   }
 
-  // Use KoiosProvider directly. Koios REST API supports browser requests out-of-the-box.
+  // Koios blocks cross-origin browser requests (no access-control-allow-origin header).
+  // Route through the same-origin /api/koios proxy so the browser never hits CORS.
   const provider = new KoiosProvider(networkName);
+  const rawProvider = provider as unknown as {
+    _axiosInstance?: { defaults?: { baseURL?: string } };
+  };
+  if (rawProvider._axiosInstance?.defaults) {
+    rawProvider._axiosInstance.defaults.baseURL = `/api/koios/${networkName}`;
+  }
 
   return {
     provider,
