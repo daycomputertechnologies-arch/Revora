@@ -1,165 +1,188 @@
 ﻿# REVORA
 
-**Revenue Distribution Infrastructure on Cardano**
+**Revenue sharing that settles itself.** Shared revenue agreements on Cardano.
 
-Every agreement. Every payment. Transparently on-chain.
+**Live app:** https://revora-sigma-eight.vercel.app
+**Demo video (2:05):** https://www.youtube.com/watch?v=WDPaWVfpncU
+**Preprod transaction:** https://preprod.cardanoscan.io/transaction/d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe
 
-REVORA is a Cardano protocol project exploring transparent, verifiable revenue distribution. It is designed to let businesses define revenue-sharing agreements, assign participant allocations, fund agreements and distribute payments under smart-contract rules.
+REVORA lets a business create one on-chain revenue-sharing agreement, fund it over time, and let each participant claim their exact share. The agreement lives in one script UTxO with a one-shot NFT and an inline datum. The validator enforces the allocation schedule, claim window, authorization and accounting on every spend.
 
-The project is being developed for the Cardano DevX Hackathon 2026.
+Built for the **Cardano DevX Hackathon 2026**. This is testnet software. It has not been audited and should not hold real funds.
 
-> **Development status:** MVP specification and core implementation are in progress. Sweep submission is permissionless and sweep burns the agreement NFT. Do not treat this repository as production-ready or use real funds.
+## Problem
 
-## Project goals
+Revenue splits usually live in a spreadsheet, a bank account, or a multisig. Participants have to trust the operator to calculate shares correctly, and the operator has to trust that no one edits the sheet. Reconciliation is manual and disputes are expensive.
 
-The planned MVP is intended to support:
+REVORA moves the agreement itself on-chain:
 
-1. Connecting a Cardano wallet.
-2. Creating a revenue-sharing agreement.
-3. Adding participants and allocation percentages.
-4. Validating that allocations total exactly 100%.
-5. Funding an agreement.
-6. Distributing funds according to approved on-chain rules.
-7. Allowing participants to verify payment transactions on-chain.
+- One agreement is one UTxO.
+- Allocations are fixed in the datum in basis points.
+- Funding, distribution, claims, cancellation and sweep are explicit transactions.
+- Every payment updates `paid` in the same shared state.
+- Anyone can read the agreement and verify a payment on-chain.
 
-The protocol will use integer arithmetic, with allocations represented in basis points (10,000 basis points = 100%). Monetary calculations must use integer lovelace, not floating-point values.
+## What works
+
+- Create an agreement with 1 to 20 participants and allocations totalling exactly 10,000 bps.
+- Bind the agreement to a one-shot NFT derived from a seed UTxO.
+- Fund the agreement before claims open.
+- Distribute to one or many participants in a single transaction.
+- Let each participant claim their own share.
+- Cancel before claims start; the NFT is burned and the state returns to the creator.
+- Sweep after expiry; the NFT is burned, unclaimed amounts and the reserve go to the creator.
+- Read agreement state from chain in the browser and verify every payment.
+
+## Preprod deployment
+
+One agreement was created in the app on **14 December 2026**. Every value below is from the chain.
+
+| Field | Value |
+|---|---|
+| Network | Cardano preprod |
+| Seed UTxO | `ad3039738ea6998287f269ac9a2512d4af17d3dfbd01d435caaf93959934cdf6#0` |
+| Creation transaction | [`d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe`](https://preprod.cardanoscan.io/transaction/d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe) |
+| State UTxO | `d5cf2de46b937bc74f3d627e1d10b67b725c2c63735fa0835288f406ee2238fe#0` |
+| Script address | [`addr_test1wzjlwjg5emwzx099g6d0ruhdqez3tem7mjvtqflt3vmk5lgk6tx0e`](https://preprod.cardanoscan.io/address/addr_test1wzjlwjg5emwzx099g6d0ruhdqez3tem7mjvtqflt3vmk5lgk6tx0e) |
+| NFT policy ID | `8ab043478f9655e4ee1057d70138758d61453b011037f16e9a69f91a` |
+| Asset name | `REVORA_AGREEMENT` (`5245564f52415f41475245454d454e54`) |
+| State | Active, 3.00 ADA, 1 participant at 100% |
+| Claim window | 21 Dec 2026, 1:38 PM to 20 Jan 2027, 1:38 PM |
+| Transaction size / fee | 2,976 bytes / 0.314152 ADA |
+
+REVORA is parameterized per agreement. The spend validator is keyed by `(seed UTxO, asset name)`; the one-shot mint policy also commits to the spend script hash. A different agreement gets a different address and policy. There is no shared global contract address or registry.
+
+The address and policy above are reproduced by `RevoraContract.getScripts({ txHash: "ad3039738ea6998287f269ac9a2512d4af17d3dfbd01d435caaf93959934cdf6", outputIndex: 0 })` using the current blueprint.
 
 ## Architecture
 
 ```text
 revora/
-├── Justfile                    # Root task orchestration
-├── AGENTS.md                   # Project and AI-agent instructions
-├── CLAUDE.md                   # Imports AGENTS.md
-├── OPENCODE.md                 # OpenCode development instructions
-├── on-chain/                   # Aiken smart contracts
-├── off-chain/                  # MeshJS and TypeScript
-├── devnet/                     # Yaci DevKit integration
-├── blueprint/                  # CIP-57 Plutus blueprint
-├── spec/                       # Protocol specifications
-└── docs/                       # Development documentation
+├── on-chain/          Aiken validators and tests
+├── off-chain/         MeshJS transaction builders and CLI
+├── frontend/          Vite + TypeScript browser app
+├── blueprint/         CIP-57 Plutus blueprint consumed by off-chain
+├── devnet/            Yaci DevKit integration test
+├── spec/              Protocol specification
+├── docs/              Architecture, review, demo script
+├── Justfile           Root build/test orchestration
+└── vercel.json        Static frontend deploy + Koios same-origin proxy
 ```
 
-## Protocol specification
+### Components
 
-The primary protocol specification is:
+- **On-chain.** Two Aiken validators: `agreement` (spend) and `agreement_mint` (one-shot mint). The mint validator binds the datum policy and asset name, checks allocations, requires the minimum claim window, requires `deposited == 0`, and locks the NFT at the canonical script address.
+- **Off-chain.** `off-chain/src/revora.ts` derives scripts, builds datum and redeemers, and builds every lifecycle transaction with MeshJS. It is browser-safe and shared with the frontend.
+- **Frontend.** A Vite app with create, fund, distribute, claim, cancel and sweep flows, a browser-saved agreement list, on-chain state reads, and separate build/sign/submit/confirm states.
+- **Provider.** Koios is proxied same-origin through `/api/koios/<network>` on Vercel, so no API token reaches the browser. A Demeter / Blockfrost-compatible endpoint can be used instead with `CHAIN_PROVIDER=demeter`.
 
-- [REVORA protocol specification](spec/revora.md)
+## Lifecycle
 
-Read it before changing validators, transaction-building logic or protocol behavior.
+| Action | Who | When | Effect |
+|---|---|---|---|
+| Create | Creator | Any time | Mints the one-shot NFT, locks the datum and reserve |
+| Fund | Creator | Before claim start | Adds lovelace; `deposited` increases |
+| Distribute | Creator | Inside claim window | Pays selected participants; updates `paid` |
+| Claim | Participant | Inside claim window | Pays one participant's outstanding share |
+| Cancel | Creator | Before claim start | Burns the NFT and returns the state to the creator |
+| Sweep | Anyone | After claim expiry | Burns the NFT; unclaimed amounts and reserve go to the creator |
 
-The original cardano-init gift-card example is retained as a scaffold reference. It is not REVORA business logic.
+## Security review
 
-## Development roadmap
+`docs/ARCHITECTURE_REVIEW.md` records the review. The critical and high findings were fixed and covered by regression tests:
 
-See [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md) for the planned implementation phases and acceptance criteria.
+- **C1:** unselected participants could have `paid` value rewritten. The successor list is now rebuilt from the input datum.
+- **C2:** two agreements could be spent in one transaction. The validator now requires exactly one agreement input.
+- **H1:** sweep did not bind the input value to the state value. Sweep now requires the input lovelace to equal the state value.
+- **H2:** mint accepted an initial deposit. Mint now requires `deposited == 0` and rejects negative deposits.
 
-The first technical milestone is to review and approve the UTxO architecture, including protection against duplicate claims, concurrent withdrawals, rounding errors and over-distribution.
+The validator also refuses duplicate participant outputs, multiple state outputs, funding after claim start, funding without the creator, invalid allocations, a wrong datum policy and a short claim window. Each case has a named test in `on-chain/validators/revora_validator.ak`.
 
-## Requirements
+See `docs/ARCHITECTURE_REVIEW.md` for the full findings, including the documented canonical-NFT limitation.
 
-The project uses:
+## Tests
 
-- Aiken for on-chain validators.
-- MeshJS and TypeScript for off-chain transaction logic.
-- Yaci DevKit for local Cardano devnet testing.
-- Node.js and npm.
-- `just` for project task orchestration.
-- Docker for the local devnet environment.
+| Check | Command | Result |
+|---|---|---|
+| On-chain checks | `aiken check` in `on-chain/` | 37 passed, 0 failed, 0 warnings |
+| On-chain build | `aiken build` in `on-chain/` | 0 errors; writes the CIP-57 blueprint |
+| Off-chain tests | `just test-off-chain` | 34 passed, 2 devnet tests skipped without `INDEXER_URL` |
+| Frontend tests | `npm test` in `frontend/` | 40 passed |
+| Devnet integration | `just test-integration` | Runs when Yaci DevKit is available; otherwise skips |
 
-Use the versions documented in the project development instructions and component configuration.
+`just test` runs the on-chain build, the on-chain checks, the off-chain suite and the devnet smoke test. The two off-chain integration tests need a live Yaci devnet; without one they skip. Yaci DevKit does not support Windows, so the devnet step skips there and runs on Linux or macOS.
 
-## Quick start
+## Run it locally
 
-From the project root:
+### Requirements
+
+- Aiken
+- Node.js 22 or newer
+- `just`
+- Docker and Yaci DevKit for devnet integration only
+
+### Build and test
 
 ```bash
-just build    # Build on-chain and off-chain components
-just test     # Run the project test tasks
-just clean    # Remove generated build artifacts
+just build
+just test
 ```
 
-Individual tasks:
-
-### On-chain
+### Frontend
 
 ```bash
-just build-on-chain
-just test-on-chain
+cd frontend
+npm install
+npm run dev
 ```
 
-The Aiken build generates the CIP-57 blueprint at `blueprint/plutus.json`.
+`npm run build` builds the off-chain package first, typechecks the frontend and produces `frontend/dist`.
 
-### Off-chain
+### Provider configuration
 
-```bash
-just build-off-chain
-just test-off-chain
-```
-
-The off-chain component consumes the generated blueprint. It should not reach into the on-chain source to obtain script bytes or parameters.
-
-### Integration testing
-
-```bash
-just test-integration
-```
-
-This task uses the Yaci DevKit local devnet. Integration testing depends on a working devnet environment; a skipped test must not be reported as a successful integration test.
-
-To inspect component-specific tasks:
-
-```bash
-just -f on-chain/Justfile --list
-just -f off-chain/Justfile --list
-just -f devnet/Justfile --list
-```
-
-## Network configuration
-
-The shared `.env` file is the project's connection configuration seam.
-
-The active Cardano network is controlled by:
+Copy `.env.example` to `.env` and set the network. The default is Koios through the same-origin proxy on Vercel.
 
 ```dotenv
-CARDANO_NETWORK=preview
+CARDANO_NETWORK=preprod
+
+# Default: Koios via /api/koios proxy
+CHAIN_PROVIDER=koios
+
+# Optional: Demeter / Blockfrost-compatible endpoint
+# CHAIN_PROVIDER=demeter
+# BLOCKFROST_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0
+# BLOCKFROST_PROJECT_ID=your-token
 ```
 
-The scaffold supports `preview`, `preprod` and `mainnet` configuration. Public-network access may require a configured provider API key.
+Vite exposes `VITE_` and configured `envPrefix` values to the browser. A provider token baked into a client bundle is visible to users. For a public deployment, prefer the Koios proxy or a restricted token, and rotate any exposed token.
 
-Never commit wallet seed phrases, private keys or other secrets. The off-chain wallet must be configured locally and must use test funds during development.
-
-## Local devnet
-
-The `devnet/` component is configured for Yaci DevKit, which provides a local Cardano development network and supporting services.
-
-The intended development workflow is:
+### Devnet
 
 ```bash
 just -f devnet/Justfile dev
 ```
 
-The devnet component writes connection settings to the shared `.env` file for off-chain use.
+This starts a persistent Yaci devnet and writes `INDEXER_URL` into `.env`. Run `just test-integration` for the throwaway version.
 
-Windows users may need a supported Linux environment for the Yaci DevKit distribution. Check the development instructions before changing WSL or Docker storage configuration.
+## Scope and limits
 
-## Security principles
+- Testnet software. Not audited. Do not use real funds.
+- Each agreement has its own address and policy. The app keeps a saved list in the browser and reads each agreement from its seed UTxO. There is no global registry or indexer.
+- The optional metadata hash is recorded in the datum, but the validator does not check its length.
+- Base addresses with a stake credential only. Script, enterprise, pointer and Byron addresses are out of scope.
+- Claim windows are at least 30 days, participants are capped at 20, and allocations must total exactly 10,000 basis points.
+- The script is immutable. A new agreement gets a new address and policy; there is no upgrade path.
+- Payments update the shared state UTxO. The protocol never takes custody.
+- Stray ADA sent to a script address without the NFT is not agreement state and has no recovery path.
 
-- Never request or store a user's wallet seed phrase.
-- Never use real funds during development and testing.
-- Validate allocations before creating an agreement.
-- Prevent duplicate claims and over-distribution.
-- Account for transaction fees, minimum ADA requirements and rounding.
-- Treat transaction confirmation as distinct from transaction submission.
-- Do not claim a payment succeeded until it is confirmed on-chain.
-- Require security review before production deployment.
+This is not a general-purpose DeFi platform or an investment marketplace. Any real-world tokenized revenue right requires legal review before launch.
 
-## Scope
+## Hackathon
 
-The initial MVP focuses on transparent revenue-sharing agreements and verifiable payment distribution.
+- Event: Cardano DevX Hackathon 2026
+- Team: Day Computer Technologies
+- Repository: https://github.com/daycomputertechnologies-arch/Revora
+- Demo video: https://www.youtube.com/watch?v=WDPaWVfpncU
+- Live app: https://revora-sigma-eight.vercel.app
 
-It is not intended to be a general-purpose DeFi platform or an investment marketplace. Any real-world tokenized revenue rights or investment offering requires appropriate legal review before launch.
-
-## Hackathon project
-
-Repository: https://github.com/daycomputertechnologies-arch/Revora
+The repository started from the `cardano-init` scaffold. The original gift-card example is retained as a scaffold reference and is not REVORA business logic.

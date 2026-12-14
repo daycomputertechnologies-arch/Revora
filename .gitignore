@@ -27,3 +27,7 @@ Thumbs.db
 # Local Cardano skills junction (kept outside Git)
 .agents/skills/
 .vercel
+
+# Firecrawl scratch
+.firecrawl/
+devnet/.yaci-devnet.log
