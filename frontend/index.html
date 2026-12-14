@@ -10,6 +10,13 @@
     />
     <title>REVORA - Revenue Agreements</title>
     <script>
+      window.addEventListener('unhandledrejection', function(event) {
+        if (event.reason && event.reason.message && event.reason.message.includes('fetchProtocolParameters')) {
+          console.warn('Suppressed protocol parameter fetch warning:', event.reason);
+        }
+      });
+    </script>
+    <script>
       globalThis.global = globalThis;
       if (!globalThis.process) {
         globalThis.process = {
